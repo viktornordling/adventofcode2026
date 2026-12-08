@@ -1,118 +1,180 @@
-from functools import cache
+import math
+import random
+
+from numpy.core.defchararray import startswith
 
 file = open("input.txt", "r")
 
+instructions = {}
 
-class TreeNode:
-    def __init__(self, pos, left=None, right=None):
-        self.pos = pos
-        self.left = left
-        self.right = right
+def between(apos, bpos):
+    print("Finding middle between {} and {}".format(apos, bpos))
+    xdiff = abs(apos[0] - bpos[0])
+    ydiff = abs(apos[1] - bpos[1])
+    if apos[0] < bpos[0]:
+        midx = apos[0] + xdiff // 2
+    else:
+        midx = bpos[0] + xdiff // 2
+    if apos[1] < bpos[1]:
+        midy = apos[1] + ydiff // 2
+    else:
+        midy = bpos[1] + ydiff // 2
+    result = midx, midy
+    print(f"Result = {result}")
+    return result
 
-    def __repr__(self):
-        return f"TreeNode(value={self.pos})"
+deps = {}
 
+def find_deps(node, line):
+    instruction = line
+    if node not in deps:
+        deps[node] = set()
+    print("Instruction", instruction)
+    if "between" in instruction:
+        rest = instruction.split(" between ")[1]
+        a, b = rest.split(" and ")
+        if a not in deps:
+            deps[a] = set()
+        if b not in deps:
+            deps[b] = set()
+        deps[a].add(node)
+        deps[b].add(node)
+    elif "is at" in instruction:
+        return
+    elif " from " in instruction:
+        rest = instruction.split(" is ")[1]
+        off_node = rest.split("from")[1].strip()
+        if off_node not in deps:
+            deps[off_node] = set()
+        deps[off_node].add(node)
+    else:
+        raise Exception(f"Invalid instruction: {instruction}")
+
+known_pos = {}
+evaluating = set()
+
+def eval(node):
+    print("Evaluating", node)
+    evaluating.add(node)
+    if node in known_pos:
+        return known_pos[node]
+    if node not in instructions:
+        print(f"{node} not in instructions, deps are {deps[node]}. currently evaluating: {evaluating}")
+        rdeps = list(deps[node])
+        random.shuffle(rdeps)
+        for dep in rdeps:
+            if dep not in evaluating:
+                result = eval(dep)
+                if dep in evaluating:
+                    evaluating.remove(dep)
+                if result != "UNKNOWN":
+                    known_pos[dep] = result
+    if node in known_pos:
+        return known_pos[node]
+    if node not in instructions:
+        return "UNKNOWN"
+    instruction_list = instructions[node]
+    random.shuffle(instruction_list)
+    instruction = instruction_list[0]
+    print("Instruction", instruction)
+    if "between" in instruction:
+        rest = instruction.split(" between ")[1]
+        a, b = rest.split(" and ")
+        apos = eval(a)
+        bpos = eval(b)
+        if apos != "UNKNOWN":
+            known_pos[a] = apos
+        if bpos != "UNKNOWN":
+            known_pos[b] = bpos
+        if apos == "UNKNOWN" or bpos == "UNKNOWN":
+            return "UNKNOWN"
+        result = between(apos, bpos)
+        print(f"node {node} is at {result}")
+        if result != "UNKNOWN":
+            known_pos[node] = result
+        evaluating.remove(node)
+        return result
+    elif "is at" in instruction:
+        rest = instruction.split(" is at ")[1]
+        parts = rest.split(",")
+        result = int(parts[0]), int(parts[1])
+        if result != "UNKNOWN":
+            known_pos[node] = result
+        print(f"node {node} is at {result}")
+        evaluating.remove(node)
+        return result
+    elif " from " in instruction:
+        rest = instruction.split(" is ")[1]
+        offset = rest.split("from")[0].strip()
+        offsets = [int(x[1:]) if startswith(x, '+') else int(x[1:])*-1 for x in offset.split(",")]
+        off_node = rest.split("from")[1].strip()
+        if off_node not in evaluating:
+            off_node_pos = eval(off_node)
+            if off_node_pos != "UNKNOWN":
+                known_pos[off_node] = off_node_pos
+            if off_node_pos == "UNKNOWN":
+                return "UNKNOWN"
+            print(f"node {off_node} is at {off_node_pos}")
+            result = off_node_pos[0] + offsets[0], off_node_pos[1] + offsets[1]
+            if result != "UNKNOWN":
+                known_pos[node] = result
+            print(f"node {node} is at {result}")
+            if node in evaluating:
+                evaluating.remove(node)
+            return result
+        else:
+            return "UNKNOWN"
+    else:
+        raise Exception(f"Invalid instruction: {instruction}")
 
 lines = file.readlines()
+things = []
+for line in lines:
+    line_parts = line.strip().split(" ")
+    left = line_parts[0]
+    things.append(left)
+    if left not in instructions:
+        instructions[left] = []
+    instructions[left].append(line.strip())
+    if " from " in line:
+        rest = line.split(" is ")[1]
+        offset = rest.split("from")[0].strip()
+        roffset = offset.replace('+', '$')
+        roffset = roffset.replace("-", "+")
+        roffset = roffset.replace("$", "-")
+        off_node = rest.split("from")[1].strip()
+        reverse_from = f"{off_node} is {roffset} from {left}"
+        print(f"reverse from: {reverse_from}")
+        if off_node not in instructions:
+            instructions[off_node] = []
+        instructions[off_node].append(reverse_from)
+    find_deps(left, line.strip())
 
-total = 0
-cells = {}
-nodes = {}
-rows = len(lines)
-cols = len(lines[0]) - 1
+pos = eval("SHOVEL")
+print("Part 1:", pos)
 
-start = None
+unknown = things
+next = []
+print(f"num unknown = {len(unknown)}")
 
-for y in range(rows):
-    line = lines[y]
-    for x in range(cols):
-        curc = line[x]
-        cells[(x, y)] = curc
-        if curc == 'S':
-            start = (x, y)
-
-
-beam_stack = []
-beam_stack.append(start)
-
-
-def print_cells():
-    for y in range(rows):
-        for x in range(cols):
-            cur = cells[(x, y)]
-            print(cur, end="")
-        print()
-
-
-def get_cell(x, y):
-    res = cells.get((x, y), '-')
-    return res
-
-
-root_node = None
-splits = 0
-beam_set = set()
-while beam_stack:
-    cur = beam_stack.pop()
-    # print(f"cur = {cur}, rows = {rows}, cols = {cols}")
-    while cur[0] < rows and get_cell(cur[0], cur[1] + 1) == '.':
-        cur = (cur[0], cur[1] + 1)
-        cells[cur] = '|'
-    if get_cell(cur[0], cur[1] + 1) == '^':
-        if root_node is None:
-            root_pos = (cur[0], cur[1] + 1)
-            root_node = TreeNode(root_pos)
-        new1 = (cur[0] + 1, cur[1] + 1)
-        new2 = (cur[0] - 1, cur[1] + 1)
-        if new1 not in beam_set:
-            beam_stack.append(new1)
-            beam_set.add(new1)
-        if new2 not in beam_set:
-            beam_stack.append(new2)
-            beam_set.add(new2)
-        splits += 1
-    # print_cells()
-    # print(f"splits = {splits}")
-
-print("Part 1:", splits)
-
-
-@cache
-def count_paths_in_binary_tree(root):
-    if root is None:
-        return 1
-    return count_paths_in_binary_tree(root.left) + count_paths_in_binary_tree(root.right)
-
-
-@cache
-def build_tree_recursive(node: TreeNode, is_left):
-    beam_pos = node.pos
-    if is_left:
-        cur = (beam_pos[0] - 1, beam_pos[1])
+# print(f"deps for FVJ = {deps["FVJ"]}")
+# print(eval("PWP"))
+#
+while len(unknown) > 0:
+    cur = unknown.pop()
+    pos = eval(cur)
+    if pos == "UNKNOWN":
+        next.append(cur)
+    elif cur == "X":
+        print("DONE!", pos)
+        break
     else:
-        cur = (beam_pos[0] + 1, beam_pos[1])
-    while cur[0] < rows and get_cell(cur[0], cur[1]) == '.' or cur[0] < rows and get_cell(cur[0], cur[1]) == '|':
-        cur = (cur[0], cur[1] + 1)
-    if get_cell(cur[0], cur[1]) == '^':
-        next_beam_pos = cur
-        if next_beam_pos in nodes:
-            next_node = nodes[next_beam_pos]
-        else:
-            next_node = TreeNode(next_beam_pos)
-            nodes[next_beam_pos] = next_node
-        if is_left:
-            node.left = next_node
-        else:
-            node.right = next_node
-        build_tree_recursive(next_node, True)
-        build_tree_recursive(next_node, False)
-
-
-build_tree_recursive(root_node, True)
-build_tree_recursive(root_node, False)
-print(f"root->left = {root_node.left}")
-print(f"root->right = {root_node.right}")
-
-# test_root = nodes[(4, 8)]
-paths = count_paths_in_binary_tree(root_node)
-print("Part 2:", paths)
+        known_pos[cur] = pos
+    if len(unknown) == 0:
+        print(f"number of known = {len(known_pos)}")
+        while len(next) > 0:
+            unknown.append(next.pop())
+        random.shuffle(unknown)
+        print(f"num unknown = {len(unknown)}")
+        print("fitta")
+        evaluating = set()
