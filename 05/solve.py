@@ -1,101 +1,102 @@
-from collections import deque
-from functools import cmp_to_key
+import itertools
 
-lines = open('input.txt', 'r').read()
-parts = lines.split("\n\n")
-print(len(parts))
-
-
-def ingredient_in_range(ingredient, rang):
-    return rang[0] <= ingredient <= rang[1]
+line = open('input.txt', 'r').read()
+possible_nums = set()
+buttons = line.strip().split(' ')
+start_nums = []
+button_functions = {}
 
 
-def ranges_overlap(range1, range2):
-    # Make range1 have a lower start than range2
-    if range2[0] <= range1[0]:
-        temp = range1
-        range1 = range2
-        range2 = temp
-    elif range1[0] == range2[0]:
-        # If range 1 and 2 have the same starting point, they overlap
-        return True
-    if range1[1] >= range2[0]:
-        # If the end point for range 1 is >= the start point for range 2, they overlap
-        return True
-    return False
+def replace(x, source, dest):
+    xstr = str(x)
+    repl = xstr.replace(f"{source}", f"{dest}")
+    return int(repl)
 
 
-def merge_ranges(range1, range2):
-    # Make range1 have a lower start than range2
-    if range2[0] <= range1[0]:
-        temp = range1
-        range1 = range2
-        range2 = temp
-    new_range = (range1[0], max(range1[1], range2[1]))
-    return new_range
+def backspace(x):
+    xstr = str(x)
+    if len(xstr) == 1:
+        return 0
+    else:
+        return int(xstr[0:-1])
+
+def to_oct(x):
+    return int(str(oct(x))[2:])
 
 
-range_part = parts[0].split("\n")
-ranges = []
-for line in range_part:
-    range_parts = line.split("-")
-    ranges.append((int(range_parts[0]), int(range_parts[1])))
+def multiply(x, multiplier):
+    return x * multiplier
 
-print(ranges)
 
-total = 0
+def press_number(x, num):
+    print("current display:", x, " pressing:", num)
+    if x == 0:
+        return num
+    return int(str(x) + f"{num}")
 
-ingredient_part = parts[1].split("\n")
-for line in ingredient_part:
-    ingr = int(line)
-    for rang in ranges:
-        if ingredient_in_range(ingr, rang):
-            total += 1
-            break
 
-print(f"Part 1: {total}")
+for button in buttons:
+    instr = button[1:-1]
+    # print(instr)
+    if instr.isnumeric():
+        num = int(instr)
+        start_nums.append(num)
+        func = lambda x, num=num: press_number(x, num)
+        button_functions[instr] = func
+    elif instr[0] == '*':
+        multiplier = int(instr[1:])
+        # print(f"creating multiplier function for multiplier {multiplier}")
+        func = lambda x, multiplier=multiplier: multiply(x, multiplier)
+        button_functions[instr] = func
+    elif instr[0] == '/':
+        divider = int(instr[1:])
+        func = lambda x, divider=divider: x // divider
+        button_functions[instr] = func
+    elif instr.count("->") > 0:
+        source = int(instr[0])
+        dest = int(instr[-1])
+        func = lambda x, source=source, dest=dest: replace(x, source, dest)
+        button_functions[instr] = func
+    elif instr == 'oct':
+        func = lambda x: to_oct(x)
+        button_functions[instr] = func
+    elif instr == 'bksp':
+        func = lambda x: backspace(x)
+        button_functions[instr] = func
 
-any_ranges_merged = True
-merged_ranges = ranges
-while any_ranges_merged:
-    any_ranges_merged = False
-    new_ranges = []
-    merged_idxs = set()
-    for idx, rang in enumerate(merged_ranges):
-        print(f"range 1 = {rang}, idx = {idx}")
-        if idx in merged_idxs:
-            continue
-        this_range_merged = False
-        idx2 = idx + 1
-        while idx2 < len(merged_ranges):
-            range2 = merged_ranges[idx2]
-            idx2 += 1
-            if idx2 in merged_idxs:
-                continue
-            print("range 2 = ", range2)
-            if ranges_overlap(rang, range2):
-                print(f"Range {rang} overlaps with {range2}, merging..")
-                merged = merge_ranges(rang, range2)
-                print(f"Merged = {merged}")
-                new_ranges.append(merged)
-                any_ranges_merged = True
-                this_range_merged = True
-                merged_idxs.add(idx)
-                merged_idxs.add(idx2 - 1)
-                break
-        if not this_range_merged and idx not in merged_idxs:
-            print(f"Adding {rang} to new ranges")
-            if rang[1] == 18:
-                print("bullshit")
-            new_ranges.append(rang)
-    if any_ranges_merged:
-        merged_ranges = new_ranges
+all_nums = set()
+perms = itertools.product(button_functions.items(), repeat=3)
 
-print(f"Merged ranges: {merged_ranges}")
-total = 0
-for rang in merged_ranges:
-    size = rang[1] - rang[0] + 1
-    print(f"size of range {rang} = {size}")
-    total += size
+for perm in perms:
+    cur_num = 0
+    for func_name, func in perm:
+        print(f"Current number is {cur_num}, func is {func_name}")
+        cur_num = func(cur_num)
+        print(f"New number is {cur_num}")
+        all_nums.add(cur_num)
+    print("Done")
+sorted_nums = sorted(all_nums)
+print(sorted_nums)
 
-print(f"Part 2: {total}")
+print("Part 1,", sum(sorted_nums))
+
+stack_to_try = []
+nums_seen = set()
+num_and_func_tried = set()
+for func_name, func in button_functions.items():
+    stack_to_try.append((func, 0))
+    num_and_func_tried.add((0, func_name))
+
+nums_seen.add(0)
+while len(stack_to_try) > 0:
+    func, num = stack_to_try.pop()
+    new_num = func(num)
+    print(f"New number is {new_num}, stack size is {len(stack_to_try)}, num_seen is {len(nums_seen)}")
+    if new_num < 10000:
+        nums_seen.add(new_num)
+        for func_name, func in button_functions.items():
+            if (new_num, func_name) not in num_and_func_tried:
+                stack_to_try.append((func, new_num))
+                num_and_func_tried.add((new_num, func_name))
+
+print("Part 2", sum(nums_seen))

@@ -16,6 +16,12 @@ for y in range(rows):
         cur = line[x]
         cells[(x, y)] = cur
 
+tree_positions = set()
+for pos, value in cells.items():
+    if value == '#':
+        tree_positions.add(pos)
+
+print(tree_positions)
 
 def get_cell(x, y):
     if x < 0 or x >= cols or y < 0 or y >= rows:
@@ -57,7 +63,40 @@ def find_squares():
                 tot_squares += find_squares_from(x, y)
     print(f"Part 1: {tot_squares}")
 
-find_squares()
+def find_squares_with_rotation():
+    """
+    for each tree, look at all other trees and find the x and y offset
+    # then look for 3 other trees at offsets where x and y are flipped.
+    # if we find those, we have found a square
+    """
+    found_squares = set()
+    for tree1 in tree_positions:
+        for tree2 in tree_positions:
+            if tree1 == tree2:
+                continue
+            square = find_square_from_pair(tree1, tree2)
+            if square and square not in found_squares:
+                found_squares.add(square)
+    print(f"Part 2: {len(found_squares)}")
+
+def find_square_from_pair(tree1, tree2):
+    xdiff = abs(tree1[0] - tree2[0])
+    ydiff = abs(tree1[1] - tree2[1])
+    # starting from the top tree in this square, we should find another
+    # tree at (tree1.x + xdiff, tree1.y + ydiff) => tree2
+    #         (tree1.x - ydiff, tree1.y + xdiff) => tree3
+    #         (tree3.x + xdiff, tree3.y + ydiff) => tree4
+    tree2 = (tree1[0] + xdiff, tree1[1] + ydiff)
+    tree3 = (tree1[0] - ydiff, tree1[1] + xdiff)
+    tree4 = (tree3[0] + xdiff, tree3[1] + ydiff)
+    if tree2 in tree_positions and tree3 in tree_positions and tree4 in tree_positions:
+        # print(f"Found tree in positions: {tree1}, {tree2}, {tree3}, {tree4}")
+        trees = [tree1, tree2, tree3, tree4]
+        return str(sorted(trees))
+    return None
+
+
+find_squares_with_rotation()
 
 # def find_toilet_paper_around(x, y):
 #     if cells[(x, y)] != "@":

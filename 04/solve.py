@@ -1,95 +1,52 @@
 file = open("input.txt", "r")
 
 lines = file.readlines()
-total = 0
 
-cells = {}
-rows = len(lines)
-cols = len(lines[0]) - 1
+def try_instruction_of_length_i(line, i):
+    line = line.strip()
+    instruction = list(line[0:i])
+    index = 0
+    full_line = ""
+    while index < len(line):
+        if index >= len(full_line):
+            full_line += str.join('', instruction)
+        if full_line[index] == line[index] or line[index] == '?':
+            # this is fine, continue
+            index += 1
+            continue
+        if full_line[index] == '?' and line[index] != '?':
+            instruction[index % len(instruction)] = line[index]
+            index += 1
+        elif full_line[index] != '?' and line[index] != '?':
+            # print(f"full_line has a {full_line[index]} in position {index}, but input line has a {line[index]}, this won't work")
+            return -1
+    # We reached the end, so this must've worked
+    # print(f"Found instruction that works: {str.join('', instruction)}, full line: {full_line}")
+    return len(instruction)
 
-print(f"rows: {rows}")
-print(f"cols: {cols}")
+def find_fewest_instructions_to_print(line):
+    for i in range(1, len(line) + 1):
+        length = try_instruction_of_length_i(line, i)
+        if length > 0:
+            # print(f"Found shortest instruction of length {length} for line {line}")
+            return length
+    return -1
 
-for y in range(rows):
-    line = lines[y]
-    for x in range(cols):
-        cur = line[x]
-        cells[(x, y)] = cur
+tot = 0
+# print("Num lines: ", len(lines))
+for line in lines:
+    print(f"Finding fewest instructions to print: {line.strip()}")
+    res = find_fewest_instructions_to_print(line)
+    if res == -1:
+        print("FAILED finding fewest instructions to print")
+    print(f"Found fewest instructions to print: {res}")
+    tot += res
 
+print("Part 1", tot)
 
-def get_cell(x, y):
-    if x < 0 or x >= cols or y < 0 or y >= rows:
-        return '.'
-    return cells[(x, y)]
-
-
-def print_cells(rows, cols):
-    for y in range(rows):
-        for x in range(cols):
-            cur = cells[(x, y)]
-            print(cur + " ", end="")
-        print()
-
-
-def find_above_below(x, y, up_left, up_right, down_left, down_right):
-    ul = get_cell(x - 1, y - 1).lower()
-    ur = get_cell(x + 1, y - 1).lower()
-    dl = get_cell(x - 1, y + 1).lower()
-    dr = get_cell(x + 1, y + 1).lower()
-    if up_left == ul and up_right == ur and down_left == dl and down_right == dr:
-        return 1
-    return 0
-
-
-def find_toilet_paper_around(x, y):
-    if cells[(x, y)] != "@":
-        return 5
-    dirs = [(-1, 0), (1, 0), (0, -1), (0, 1), (1, 1), (-1, -1), (-1, 1), (1, -1)]
-
-    toilet_papers_found = 0
-    for dir in dirs:
-        pos = (x + dir[0], y + dir[1])
-        cur_char = get_cell(pos[0], pos[1])
-        if cur_char == "@":
-            toilet_papers_found += 1
-    return toilet_papers_found
-
-# print_cells(rows, cols)
-
-possible = 0
-for y in range(rows):
-    line = lines[y]
-    for x in range(cols):
-        current = get_cell(x, y)
-        papers = find_toilet_paper_around(x, y)
-        if papers < 4:
-            possible += 1
-
-print("Part 1: ", possible)
-
-total_removed = 0
-
-
-def remove_all_removable():
-    removable = []
-    for y in range(rows):
-        for x in range(cols):
-            papers = find_toilet_paper_around(x, y)
-            if papers < 4:
-                removable.append((x, y))
-    print("removable: ", removable, " num = ", len(removable))
-    for rem in removable:
-        cells[(rem[0], rem[1])] = "."
-    return len(removable)
-
-
-can_remove = True
-
-while can_remove:
-    num_removed = remove_all_removable()
-    print("removed: ", num_removed)
-    total_removed += num_removed
-    if num_removed == 0:
-        can_remove = False
-
-print("Part 2: ", total_removed)
+part_2_line = ""
+for line in lines:
+    part_2_line += line.strip()
+print(f"Finding fewest instructions to print: {part_2_line.strip()}")
+res = find_fewest_instructions_to_print(part_2_line)
+print(f"Part 2: {res}")
